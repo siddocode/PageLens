@@ -1,4 +1,4 @@
-import type { ExtractionErrorCode } from '../modules/extraction/types';
+import type { ExtractionErrorCode, PageTheme } from '../modules/extraction/types';
 import { classifyTabUrl } from '../modules/extraction/url';
 import type {
   ActiveTabInfo,
@@ -108,10 +108,13 @@ export default defineBackground(() => {
 
   chrome.runtime.onMessage.addListener(
     (
-      message: RuntimeRequest,
+      message: RuntimeRequest | BackgroundEvent,
       _sender,
       sendResponse: (response: RuntimeResponse<unknown>) => void,
     ) => {
+      if (message.type === 'PAGE_CONTENT_UPDATED' || message.type === 'PAGE_THEME_CHANGED') {
+        return false;
+      }
       (async () => {
         if (message.type === 'GET_ACTIVE_TAB_INFO') {
           const tab = await getActiveTab();
@@ -133,6 +136,31 @@ export default defineBackground(() => {
             unsupportedReason: check.reason,
           };
           sendResponse({ ok: true, data: info });
+          return;
+        }
+
+        if (message.type === 'GET_ACTIVE_TAB_THEME') {
+          const tab = await getActiveTab();
+          if (!tab?.id) {
+            sendResponse({
+              ok: false,
+              code: 'NO_ACTIVE_TAB',
+              error: 'No active browser tab found.',
+            });
+            return;
+          }
+          if (tab.url && !classifyTabUrl(tab.url).isSupported) {
+            sendResponse({
+              ok: false,
+              code: 'UNSUPPORTED_PAGE',
+              error: 'Unsupported page.',
+            });
+            return;
+          }
+          const res = await sendToTabWithInjection<PageTheme>(tab.id, {
+            type: 'GET_PAGE_THEME',
+          });
+          sendResponse(res);
           return;
         }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -30,6 +30,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [customModel, setCustomModel] = useState(isPresetModel ? '' : settings.model);
   const model = modelSelect === '__custom__' ? customModel.trim() : modelSelect;
   const [theme, setTheme] = useState<ThemePreference>(settings.theme);
+
+  useEffect(() => {
+    setTheme(settings.theme);
+  }, [settings.theme]);
   const [autoExtract, setAutoExtract] = useState(settings.autoExtractOnTabChange);
   const [showKey, setShowKey] = useState(false);
   const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
@@ -249,6 +253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 key={id}
                 type="button"
+                title={id === 'system' ? 'Automatically matches the current webpage theme' : undefined}
                 onClick={() => {
                   setTheme(id);
                   onSave({ theme: id });

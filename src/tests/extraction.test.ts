@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractPageFromDocument } from '../modules/extraction';
+import { detectPageTheme } from '../modules/extraction/theme';
 import { highlightSectionInDocument } from '../modules/citations/highlighter';
 import { classifyTabUrl } from '../modules/extraction/url';
 
@@ -283,5 +284,80 @@ describe('Unsupported pages and citation highlighting', () => {
       'quantum error correction thresholds',
     );
     expect(byTextFallback.found).toBe(true);
+  });
+});
+
+describe('Page theme detection', () => {
+  it('detects dark mode from dark body/html background color', () => {
+    const darkBody = makeDoc('<!doctype html><html><body style="background-color: #121212; color: #f5f5f5;"><p>Hello</p></body></html>');
+    expect(detectPageTheme(darkBody)).toBe('dark');
+
+    const darkHtml = makeDoc('<!doctype html><html style="background-color: rgb(15, 23, 42);"><body><p>Hello</p></body></html>');
+    expect(detectPageTheme(darkHtml)).toBe('dark');
+  });
+
+  it('detects light mode from light background or default unstyled page', () => {
+    const lightBody = makeDoc('<!doctype html><html><body style="background-color: #ffffff; color: #111;"><p>Hello</p></body></html>');
+    expect(detectPageTheme(lightBody)).toBe('light');
+
+    const unstyled = makeDoc('<!doctype html><html><body><p>Default browser canvas</p></body></html>');
+    expect(detectPageTheme(unstyled)).toBe('light');
+  });
+
+  it('uses the light page canvas when a main element has its own dark background', () => {
+    const doc = makeDoc('<body style="background-color: #f3f0e8"><main style="background-color: #161618">Card</main></body>');
+
+    expect(detectPageTheme(doc)).toBe('light');
+  });
+
+  it('detects the painted app shell and accounts for translucent overlays', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const page = frame.contentDocument!;
+      page.body.innerHTML = '<main><div></div></main>';
+      const shell = page.querySelector('main')!;
+      const overlay = page.querySelector('div')!;
+      page.body.style.backgroundColor = '#f3f0e8';
+      shell.style.backgroundColor = '#161618';
+      overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.2)';
+      Object.defineProperty(page, 'elementsFromPoint', {
+        value: () => [overlay, shell, page.body, page.documentElement],
+      });
+
+      expect(detectPageTheme(page)).toBe('dark');
+
+      shell.style.backgroundColor = 'transparent';
+      expect(detectPageTheme(page)).toBe('light');
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('falls back to theme attributes, classes, and meta color-scheme when background is transparent', () => {
+    const attrDark = makeDoc('<!doctype html><html data-theme="dark"><body><p>Dark</p></body></html>');
+    expect(detectPageTheme(attrDark)).toBe('dark');
+
+    const classDark = makeDoc('<!doctype html><html class="dark"><body><p>Dark</p></body></html>');
+    expect(detectPageTheme(classDark)).toBe('dark');
+
+    const metaDark = makeDoc('<!doctype html><html><head><meta name="color-scheme" content="dark"></head><body><p>Dark</p></body></html>');
+    expect(detectPageTheme(metaDark)).toBe('dark');
+  });
+
+  it('includes detected pageTheme in extractPageFromDocument output', async () => {
+    const doc = makeDoc(
+      `<!doctype html><html data-color-mode="dark"><body style="background-color: rgb(13, 17, 23);"><article>
+        <h1>Dark Mode Docs</h1>
+        <p>This documentation page uses a dark background theme and has enough readable text for extraction.</p>
+      </article></body></html>`,
+    );
+    const outcome = await extractPageFromDocument(doc, 'https://docs.example.com/dark', {
+      waitForDynamic: false,
+    });
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.page.pageTheme).toBe('dark');
+    }
   });
 });

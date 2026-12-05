@@ -11,7 +11,7 @@ import type { ChatMessage } from '../../modules/chat/types';
 import { chunkExtractedPage } from '../../modules/chunking/chunker';
 import type { DocumentChunk } from '../../modules/chunking/types';
 import type { CitationRef } from '../../modules/citations/types';
-import type { ExtractionStatus } from '../../modules/extraction/types';
+import type { ExtractionStatus, PageTheme } from '../../modules/extraction/types';
 import {
   sendRuntimeMessage,
   type ActiveTabInfo,
@@ -54,6 +54,7 @@ export default function App() {
 
   const [tabInfo, setTabInfo] = useState<ActiveTabInfo | null>(null);
   const [activeTabId, setActiveTabId] = useState<number | null>(null);
+  const [detectedPageTheme, setDetectedPageTheme] = useState<PageTheme | null>(null);
   const [extraction, setExtraction] = useState<ExtractionStatus>({ state: 'idle' });
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [tabChangedNotice, setTabChangedNotice] = useState(false);
@@ -66,6 +67,8 @@ export default function App() {
 
   const abortRef = useRef<AbortController | null>(null);
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
+  const extractSeqRef = useRef(0);
+  const themeSeqRef = useRef(0);
   const settingsRef = useRef<UserSettings>(settings);
   settingsRef.current = settings;
 
@@ -76,21 +79,23 @@ export default function App() {
     }, 3000);
   }, []);
 
-  // Apply theme class to document root
+  // Apply theme class to document root (Auto matches active webpage UI theme, falling back to OS)
   useEffect(() => {
     const root = document.documentElement;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
 
     const applyTheme = () => {
       const dark =
-        settings.theme === 'dark' || (settings.theme === 'system' && media.matches);
+        settings.theme === 'dark' ||
+        (settings.theme === 'system' &&
+          (detectedPageTheme ? detectedPageTheme === 'dark' : media.matches));
       root.classList.toggle('dark', dark);
     };
 
     applyTheme();
     media.addEventListener('change', applyTheme);
     return () => media.removeEventListener('change', applyTheme);
-  }, [settings.theme]);
+  }, [settings.theme, detectedPageTheme]);
 
   // Load persisted settings on mount
   useEffect(() => {
@@ -111,14 +116,24 @@ export default function App() {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, isStreaming]);
 
+  const syncActiveTabTheme = useCallback(async () => {
+    const seq = ++themeSeqRef.current;
+    const res = await sendRuntimeMessage<PageTheme>({ type: 'GET_ACTIVE_TAB_THEME' });
+    if (seq !== themeSeqRef.current) return;
+    setDetectedPageTheme(res.ok ? res.data : null);
+  }, []);
+
   const extractCurrentTab = useCallback(async (options?: { silent?: boolean }) => {
+    const seq = ++extractSeqRef.current;
     const silent = options?.silent ?? false;
     setTabChangedNotice(false);
     if (!silent) {
       setExtraction({ state: 'extracting' });
+      void syncActiveTabTheme();
     }
 
     const tabRes = await sendRuntimeMessage<ActiveTabInfo>({ type: 'GET_ACTIVE_TAB_INFO' });
+    if (seq !== extractSeqRef.current) return;
     if (tabRes.ok) {
       setTabInfo(tabRes.data);
       setActiveTabId(tabRes.data.tabId);
@@ -139,6 +154,7 @@ export default function App() {
     const res = await sendRuntimeMessage<ExtractActiveTabPayload>({
       type: 'EXTRACT_ACTIVE_TAB',
     });
+    if (seq !== extractSeqRef.current) return;
 
     if (!res.ok) {
       if (!silent) {
@@ -171,18 +187,17 @@ export default function App() {
       const savedChat = await getChatSession(page.url);
       setMessages(savedChat?.messages ?? []);
     }
-  }, []);
-
-  // Initial extraction when side panel opens
-  useEffect(() => {
-    extractCurrentTab();
-  }, [extractCurrentTab]);
+  }, [syncActiveTabTheme]);
 
   // Listen for active tab changes and live DOM content expansions
   useEffect(() => {
     if (typeof chrome === 'undefined' || !chrome.runtime?.onMessage) return;
 
-    const listener = (event: BackgroundEvent) => {
+    const listener = (event: BackgroundEvent, sender: chrome.runtime.MessageSender) => {
+      if (event?.type === 'PAGE_THEME_CHANGED') {
+        if (sender.tab?.active && sender.frameId === 0) void syncActiveTabTheme();
+        return;
+      }
       if (event?.type === 'PAGE_CONTENT_UPDATED') {
         extractCurrentTab({ silent: true });
         return;
@@ -192,12 +207,18 @@ export default function App() {
           extractCurrentTab();
         } else {
           setTabChangedNotice(true);
+          void syncActiveTabTheme();
         }
       }
     };
 
     chrome.runtime.onMessage.addListener(listener);
     return () => chrome.runtime.onMessage.removeListener(listener);
+  }, [extractCurrentTab, syncActiveTabTheme]);
+
+  // Initial extraction when side panel opens
+  useEffect(() => {
+    void extractCurrentTab();
   }, [extractCurrentTab]);
 
   const handleSaveSettings = async (patch: Partial<UserSettings>) => {
@@ -434,7 +455,9 @@ export default function App() {
         hasMessages={messages.length > 0}
         tabChangedNotice={tabChangedNotice}
         isSettingsOpen={isSettingsOpen}
+        theme={settings.theme}
         dailyUsage={isConfigured ? dailyUsage : null}
+        onThemeChange={(theme) => handleSaveSettings({ theme })}
         onToggleSettings={() => setIsSettingsOpen((v) => !v)}
         onNewChat={handleNewChat}
         onRefresh={() => extractCurrentTab()}

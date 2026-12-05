@@ -1,4 +1,4 @@
-import type { ExtractedPage, ExtractionErrorCode } from '../extraction/types';
+import type { ExtractedPage, ExtractionErrorCode, PageTheme } from '../extraction/types';
 
 export interface ActiveTabInfo {
   tabId: number;
@@ -16,6 +16,8 @@ export interface HighlightResult {
 
 export type RuntimeRequest =
   | { type: 'GET_ACTIVE_TAB_INFO' }
+  | { type: 'GET_ACTIVE_TAB_THEME' }
+  | { type: 'GET_PAGE_THEME' }
   | { type: 'EXTRACT_ACTIVE_TAB' }
   | { type: 'EXTRACT_PAGE_CONTENT' }
   | {
@@ -32,7 +34,7 @@ export type RuntimeRequest =
 
 export type RuntimeResponse<T = unknown> =
   | { ok: true; data: T }
-  | { ok: false; error: string; code?: ExtractionErrorCode };
+  | { ok: false; error: string; code?: ExtractionErrorCode; pageTheme?: PageTheme };
 
 export type BackgroundEvent =
   | {
@@ -44,6 +46,9 @@ export type BackgroundEvent =
   | {
       type: 'PAGE_CONTENT_UPDATED';
       url: string;
+    }
+  | {
+      type: 'PAGE_THEME_CHANGED';
     };
 
 export type ExtractActiveTabPayload = {

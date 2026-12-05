@@ -6,11 +6,12 @@ import {
 } from './cleaner';
 import { extractWithFallback } from './fallback';
 import { extractWithReadability } from './readability';
-import type { ExtractedPage, ExtractionErrorCode, PageSection } from './types';
+import { detectPageTheme } from './theme';
+import type { ExtractedPage, ExtractionErrorCode, PageSection, PageTheme } from './types';
 
 export type ExtractPageOutcome =
   | { ok: true; page: ExtractedPage }
-  | { ok: false; error: string; code: ExtractionErrorCode };
+  | { ok: false; error: string; code: ExtractionErrorCode; pageTheme?: PageTheme };
 
 function parseDomain(url: string): string {
   try {
@@ -61,6 +62,7 @@ export async function extractPageFromDocument(
   }
 
   const liveTextToId = tagLiveDomElements(doc);
+  const pageTheme = detectPageTheme(doc);
   const readability = extractWithReadability(doc, liveTextToId);
   const readabilityWords = readability
     ? readability.sections.reduce((sum, s) => sum + s.wordCount, 0)
@@ -78,6 +80,7 @@ export async function extractPageFromDocument(
         byline: readability.byline,
         excerpt: readability.excerpt,
         siteName: readability.siteName,
+        pageTheme,
         extractedAt: Date.now(),
         method: 'readability',
         wordCount: countWords(fullText),
@@ -134,6 +137,7 @@ export async function extractPageFromDocument(
       ok: false,
       code: 'EMPTY_CONTENT',
       error: 'No readable text content could be extracted from this page.',
+      pageTheme,
     };
   }
 
@@ -146,6 +150,7 @@ export async function extractPageFromDocument(
       code: 'EMPTY_CONTENT',
       error:
         'This page has too little readable text (it may be an image-only page, canvas app, or login wall).',
+      pageTheme,
     };
   }
 
@@ -158,6 +163,7 @@ export async function extractPageFromDocument(
       byline: chosen.byline,
       excerpt: chosen.excerpt,
       siteName: chosen.siteName,
+      pageTheme,
       extractedAt: Date.now(),
       method: chosen.method,
       wordCount: totalWords,

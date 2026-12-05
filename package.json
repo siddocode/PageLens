@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "context:update": "node agent-context/generate-context.mjs",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

@@ -42,7 +42,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
   return (
     <div className="shrink-0 border-t border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800/90 dark:bg-[#0D0D0F]">
-      <div className="flex items-end gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 transition-colors focus-within:border-zinc-400 focus-within:bg-white dark:border-zinc-800 dark:bg-[#161618] dark:focus-within:border-zinc-600">
+      <div className="flex items-end gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 transition-colors focus-within:border-zinc-400 dark:border-zinc-800 dark:bg-[#161618] dark:focus-within:border-zinc-600">
         <textarea
           ref={textareaRef}
           rows={1}
@@ -51,7 +51,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="max-h-32 flex-1 resize-none bg-transparent text-[13px] leading-snug text-zinc-900 placeholder:text-zinc-400 focus:outline-none disabled:opacity-50 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+          className="max-h-32 flex-1 resize-none bg-transparent text-[13px] leading-snug text-zinc-900 placeholder:text-zinc-500 focus:outline-none disabled:opacity-50 dark:text-zinc-100 dark:placeholder:text-zinc-400"
         />
 
         {isStreaming ? (

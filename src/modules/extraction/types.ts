@@ -1,5 +1,7 @@
 export type ExtractionMethod = 'readability' | 'fallback';
 
+export type PageTheme = 'light' | 'dark';
+
 export type ExtractionErrorCode =
   | 'UNSUPPORTED_PAGE'
   | 'PERMISSION_DENIED'
@@ -40,6 +42,8 @@ export interface ExtractedPage {
   excerpt?: string;
   siteName?: string;
   favIconUrl?: string;
+  /** Detected UI theme of the webpage (light or dark) */
+  pageTheme?: PageTheme;
   extractedAt: number;
   method: ExtractionMethod;
   wordCount: number;

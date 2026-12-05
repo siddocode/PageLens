@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Globe, Settings, Plus, RefreshCw, Loader2 } from 'lucide-react';
+import { Globe, Settings, Plus, RefreshCw, Loader2, Monitor, Sun, Moon } from 'lucide-react';
 import type { ExtractionStatus } from '../modules/extraction/types';
 import type { ActiveTabInfo } from '../modules/messaging/protocol';
+import type { ThemePreference } from '../modules/storage/types';
 import {
   formatTimeUntilDailyReset,
   getUsagePercent,
@@ -15,11 +16,19 @@ interface HeaderProps {
   hasMessages: boolean;
   tabChangedNotice: boolean;
   isSettingsOpen: boolean;
+  theme: ThemePreference;
   dailyUsage?: ModelDailyUsage | null;
+  onThemeChange: (theme: ThemePreference) => void;
   onToggleSettings: () => void;
   onNewChat: () => void;
   onRefresh: () => void;
 }
+
+const themeModes = {
+  system: { label: 'Auto', icon: Monitor, next: 'light' },
+  light: { label: 'Light', icon: Sun, next: 'dark' },
+  dark: { label: 'Dark', icon: Moon, next: 'system' },
+} as const;
 
 export const Header: React.FC<HeaderProps> = ({
   tabInfo,
@@ -28,7 +37,9 @@ export const Header: React.FC<HeaderProps> = ({
   hasMessages,
   tabChangedNotice,
   isSettingsOpen,
+  theme,
   dailyUsage,
+  onThemeChange,
   onToggleSettings,
   onNewChat,
   onRefresh,
@@ -42,6 +53,8 @@ export const Header: React.FC<HeaderProps> = ({
   }, [dailyUsage?.rateLimitedUntil]);
 
   const isExtracting = extraction.state === 'extracting';
+  const { label: themeLabel, icon: ThemeIcon, next: nextTheme } = themeModes[theme];
+  const themeButtonLabel = `${themeLabel} theme. Switch to ${themeModes[nextTheme].label}`;
 
   const pageTitle =
     extraction.state === 'ready'
@@ -115,6 +128,15 @@ export const Header: React.FC<HeaderProps> = ({
               New
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => onThemeChange(nextTheme)}
+            title={themeButtonLabel}
+            aria-label={themeButtonLabel}
+            className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-zinc-100"
+          >
+            <ThemeIcon className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={onToggleSettings}
