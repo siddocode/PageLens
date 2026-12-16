@@ -11,5 +11,6 @@ export interface ChatMessage {
   contextChunksUsed?: number;
   isStreaming?: boolean;
   error?: string;
+  localExport?: boolean;
 }
 

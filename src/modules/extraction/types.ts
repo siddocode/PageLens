@@ -34,7 +34,19 @@ export interface PageSection {
   order: number;
 }
 
+export interface ContactRow {
+  id: string;
+  name: string;
+  phones: string[];
+  emails: string[];
+  addresses: string[];
+  websites: string[];
+  details: string[];
+  inDialog: boolean;
+}
+
 export interface ExtractedPage {
+  contacts?: ContactRow[];
   url: string;
   domain: string;
   title: string;

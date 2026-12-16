@@ -45,7 +45,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   const hasCitations = Boolean(message.citations && message.citations.length > 0);
 
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div className="flex min-w-0 flex-col items-start gap-1.5">
       <div className="w-full rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-3 dark:border-zinc-800/80 dark:bg-[#161618]">
         {message.error ? (
           <div className="space-y-2 text-xs text-rose-600 dark:text-rose-400">
@@ -62,6 +62,29 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
                 Switch model in Settings
               </button>
             )}
+          </div>
+        ) : message.localExport ? (
+          <div className="overflow-x-auto text-xs">
+            {message.content.includes('\t') && (
+              <div className="sticky left-0 mb-1 flex items-center justify-between gap-2">
+                <span>{message.content.split('\n').length - 1} contacts</span>
+                <button type="button" onClick={handleCopy} className="rounded border px-2 py-1">
+                  {copied ? 'Rows copied' : 'Copy all rows'}
+                </button>
+              </div>
+            )}
+            <table className="w-full text-left">
+              <tbody>
+                {message.content.split('\n').map((line, index) => (
+                  <tr key={index} className="border-b border-zinc-200 last:border-0 dark:border-zinc-800">
+                    {line.split('\t').map((value, column) => index === 0
+                      ? <th key={column} className="py-2 pr-3">{value}</th>
+                      : <td key={column} className="min-w-28 max-w-64 break-words py-2 pr-3">{value || '—'}</td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : message.content ? (
           <MarkdownRenderer

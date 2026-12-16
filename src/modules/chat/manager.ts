@@ -1,3 +1,6 @@
+import { contactTable, isContactQuestion, wantsContactExport } from './contacts';
+import { contactSections } from '../extraction/contacts';
+import { chunkExtractedPage } from '../chunking/chunker';
 import { AIError, createAIProvider, type AIProvider } from '../ai';
 import type { DocumentChunk } from '../chunking/types';
 import { sanitizeAndExtractCitations } from '../citations/parser';
@@ -26,6 +29,7 @@ export interface AskPageParams {
 }
 
 export interface AskPageResult {
+  localExport?: boolean;
   content: string;
   citations: NonNullable<ChatMessage['citations']>;
   contextMode: NonNullable<ChatMessage['contextMode']>;
@@ -34,14 +38,34 @@ export interface AskPageResult {
 }
 
 export async function streamPageAnswer(params: AskPageParams): Promise<AskPageResult> {
+  const contacts = params.page.contacts ?? [];
+  if (wantsContactExport(params.query) && (contacts.length || /^export all contacts$/i.test(params.query))) {
+    return {
+      localExport: true,
+      content: contacts.length ? contactTable(contacts, params.query) : 'No contact details detected in the loaded page.',
+      citations: [],
+      contextMode: 'full',
+      contextChunksUsed: 0,
+    };
+  }
+
   const provider = params.provider ?? createAIProvider('gemini');
 
-  const selected = selectContextForQuery(params.chunks, params.query, {
+  const dialogContacts = contacts.some(row => row.inDialog) && isContactQuestion(params.query);
+  const chunks = contacts.length && isContactQuestion(params.query)
+    ? chunkExtractedPage({
+        ...params.page,
+        sections: dialogContacts
+          ? contactSections(contacts)
+          : [...contactSections(contacts), ...params.page.sections.filter(s => !s.id.startsWith('contact-'))],
+      })
+    : params.chunks;
+  const selected = selectContextForQuery(chunks, params.query, {
     forceGlobalCoverage: params.forceGlobalCoverage,
   });
 
   const cleanHistory = params.history
-    .filter((m) => !m.error && m.content.trim().length > 0)
+    .filter((m) => !m.localExport && !m.error && m.content.trim().length > 0)
     .map((m) => ({ role: m.role, content: m.content }));
 
   const messages = buildPromptMessages({

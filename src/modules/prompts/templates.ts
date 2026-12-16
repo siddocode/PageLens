@@ -1,4 +1,5 @@
 export type QuickActionId =
+  | 'contacts'
   | 'summarize'
   | 'explain_simply'
   | 'key_takeaways'
@@ -44,6 +45,13 @@ export const QUICK_ACTIONS: readonly QuickActionTemplate[] = [
     prompt:
       'Identify the key technical terms, acronyms, or domain-specific concepts mentioned on this webpage and explain what each means in context, with citations.',
     isGlobalCoverage: true,
+  },
+  {
+    id: 'contacts',
+    label: 'Export all contacts',
+    shortLabel: 'Contacts',
+    prompt: 'Export all contacts',
+    isGlobalCoverage: false,
   },
 ] as const;
 

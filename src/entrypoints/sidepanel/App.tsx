@@ -6,6 +6,7 @@ import { Header } from '../../components/Header';
 import { QuickActions } from '../../components/QuickActions';
 import { SettingsView } from '../../components/SettingsView';
 import { AIError, getModelOption } from '../../modules/ai';
+import { isContactQuestion } from '../../modules/chat/contacts';
 import { streamPageAnswer } from '../../modules/chat/manager';
 import type { ChatMessage } from '../../modules/chat/types';
 import { chunkExtractedPage } from '../../modules/chunking/chunker';
@@ -313,9 +314,19 @@ export default function App() {
     abortRef.current = controller;
 
     try {
+      // A phone reveal or a replaced mailto link can be too small for the SPA observer.
+      let currentPage = page;
+      if (isContactQuestion(queryText)) {
+        const fresh = await sendRuntimeMessage<ExtractActiveTabPayload>({ type: 'EXTRACT_ACTIVE_TAB' });
+        if (!fresh.ok) throw new Error(fresh.error);
+        if (fresh.data.tabId !== activeTabId || fresh.data.page.url !== page.url) {
+          throw new Error('The active page changed. Refresh PageLens and try again.');
+        }
+        currentPage = fresh.data.page;
+      }
       const finalResult = await streamPageAnswer({
-        page,
-        chunks,
+        page: currentPage,
+        chunks: currentPage === page ? chunks : chunkExtractedPage(currentPage),
         history: historyBefore,
         query: queryText,
         apiKey: settings.apiKey,
@@ -346,6 +357,7 @@ export default function App() {
           id: assistantId,
           role: 'assistant',
           content: finalResult.content,
+          localExport: finalResult.localExport,
           citations: finalResult.citations,
           contextMode: finalResult.contextMode,
           contextChunksUsed: finalResult.contextChunksUsed,
@@ -355,7 +367,7 @@ export default function App() {
       ];
 
       setMessages(finalized);
-      recordModelRequest(settings.model, finalResult.totalTokens ?? 0).then(setDailyUsage);
+      if (!finalResult.localExport) recordModelRequest(settings.model, finalResult.totalTokens ?? 0).then(setDailyUsage);
       await saveChatSession({
         url: page.url,
         pageTitle: page.title,

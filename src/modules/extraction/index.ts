@@ -4,6 +4,7 @@ import {
   tagLiveDomElements,
   waitForDynamicContent,
 } from './cleaner';
+import { contactSections, extractContacts } from './contacts';
 import { extractWithFallback } from './fallback';
 import { extractWithReadability } from './readability';
 import { detectPageTheme } from './theme';
@@ -62,6 +63,7 @@ export async function extractPageFromDocument(
   }
 
   const liveTextToId = tagLiveDomElements(doc);
+  const contacts = extractContacts(doc);
   const pageTheme = detectPageTheme(doc);
   const readability = extractWithReadability(doc, liveTextToId);
   const readabilityWords = readability
@@ -75,6 +77,7 @@ export async function extractPageFromDocument(
       ok: true,
       page: {
         url,
+        contacts,
         domain: parseDomain(url),
         title: readability.title,
         byline: readability.byline,
@@ -132,6 +135,19 @@ export async function extractPageFromDocument(
           }
         : null;
 
+  if (contacts.length && (!chosen || chosen.sections.reduce((n, s) => n + s.wordCount, 0) < 8)) {
+    const sections = contactSections(contacts);
+    const fullText = buildFullText(sections);
+    return {
+      ok: true,
+      page: {
+        url, domain: parseDomain(url), title: doc.title || 'Contacts', contacts,
+        pageTheme, extractedAt: Date.now(), method: 'fallback', sections,
+        fullText, wordCount: countWords(fullText), charCount: fullText.length, headings: [],
+      },
+    };
+  }
+
   if (!chosen || chosen.sections.length === 0) {
     return {
       ok: false,
@@ -159,6 +175,7 @@ export async function extractPageFromDocument(
     page: {
       url,
       domain: parseDomain(url),
+      contacts,
       title: normalizeText(chosen.title || doc.title || 'Untitled Page'),
       byline: chosen.byline,
       excerpt: chosen.excerpt,
